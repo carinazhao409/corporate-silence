@@ -1,0 +1,58 @@
+{
+  "raw_rows": 16726,
+  "clean_rows": 16658,
+  "conflicting_rows_removed": 8,
+  "class_counts": {
+    "direct": 8721,
+    "intermediate": 7327,
+    "fully_evasive": 610
+  },
+  "splits": {
+    "train": {
+      "rows": 11659,
+      "counts": {
+        "direct": 6095,
+        "intermediate": 5136,
+        "fully_evasive": 428
+      }
+    },
+    "val": {
+      "rows": 2510,
+      "counts": {
+        "direct": 1322,
+        "intermediate": 1098,
+        "fully_evasive": 90
+      }
+    },
+    "test": {
+      "rows": 2489,
+      "counts": {
+        "direct": 1304,
+        "intermediate": 1093,
+        "fully_evasive": 92
+      }
+    }
+  },
+  "length_words": {
+    "question": {
+      "count": 16658.0,
+      "mean": 62.27320206507384,
+      "std": 33.766607855270586,
+      "min": 2.0,
+      "25%": 38.0,
+      "50%": 57.0,
+      "75%": 80.0,
+      "max": 434.0
+    },
+    "answer": {
+      "count": 16658.0,
+      "mean": 163.75675351182616,
+      "std": 127.055643720153,
+      "min": 2.0,
+      "25%": 75.0,
+      "50%": 133.0,
+      "75%": 218.0,
+      "max": 1432.0
+    }
+  }
+}

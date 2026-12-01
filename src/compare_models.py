@@ -27,7 +27,7 @@ for experiment, key in [
     })
 
 # Deep learning models
-for experiment in ["E03", "E04", "E05", "E06"]:
+for experiment in ["E03", "E04", "E05", "E06", "E07", "E08"]:
     path = Path("outputs") / experiment / "validation.json"
 
     with open(path) as f:

@@ -1,0 +1,54 @@
+{
+  "experiment": "E08",
+  "best_epoch": 7,
+  "report": {
+    "direct": {
+      "precision": 0.6716294458229942,
+      "recall": 0.6142208774583964,
+      "f1-score": 0.6416436191228764,
+      "support": 1322.0
+    },
+    "intermediate": {
+      "precision": 0.56957928802589,
+      "recall": 0.6411657559198543,
+      "f1-score": 0.6032562125107113,
+      "support": 1098.0
+    },
+    "fully_evasive": {
+      "precision": 0.47692307692307695,
+      "recall": 0.34444444444444444,
+      "f1-score": 0.4,
+      "support": 90.0
+    },
+    "accuracy": 0.6163346613545817,
+    "macro avg": {
+      "precision": 0.5727106035906537,
+      "recall": 0.5332770259408983,
+      "f1-score": 0.5482999438778625,
+      "support": 2510.0
+    },
+    "weighted avg": {
+      "precision": 0.6200060806986065,
+      "recall": 0.6163346613545817,
+      "f1-score": 0.6161865282140253,
+      "support": 2510.0
+    }
+  },
+  "confusion_matrix": [
+    [
+      812,
+      489,
+      21
+    ],
+    [
+      381,
+      704,
+      13
+    ],
+    [
+      16,
+      43,
+      31
+    ]
+  ]
+}

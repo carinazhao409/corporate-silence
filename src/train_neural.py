@@ -2,6 +2,7 @@
 import argparse, json, random, re
 from collections import Counter
 from pathlib import Path
+from xml.parsers.expat import model
 import numpy as np
 import pandas as pd
 import torch
@@ -31,14 +32,17 @@ def loader(df, vocab, batch, shuffle):
     return DataLoader(rows,batch_size=batch,shuffle=shuffle,collate_fn=collate,num_workers=0)
 
 class Classifier(nn.Module):
-    def __init__(self, size, context=True, attention=False):
+    def __init__(self, size, context=True, attention=False, dropout=0.3):
         super().__init__()
         self.context,self.attention=context,attention
         self.embedding=nn.Embedding(size,128,padding_idx=0)
         self.encoder=nn.LSTM(128,64,batch_first=True,bidirectional=True)
         if attention:
             self.query=nn.Linear(128,128,bias=False)
-        self.head=nn.Sequential(nn.Dropout(.3),nn.Linear(512 if context else 128,3))
+        self.head = nn.Sequential(
+            nn.Dropout(dropout),
+            nn.Linear(512 if context else 128, 3)
+        )
     def encode(self,x):
         lengths=x.ne(0).sum(1).cpu()
         packed=pack_padded_sequence(self.embedding(x),lengths,batch_first=True,enforce_sorted=False)
@@ -55,7 +59,15 @@ class Classifier(nn.Module):
             av=(seq*weights.unsqueeze(-1)).sum(1)
         return self.head(torch.cat([qv,av,torch.abs(qv-av),qv*av],1))
 
-CONFIG={'E03':(False,False,False),'E04':(True,False,False),'E05':(True,False,True),'E06':(True,True,True)}
+CONFIG = {
+    'E03': (False, False, False),
+    'E04': (True, False, False),
+    'E05': (True, False, True),
+    'E06': (True, True, True),
+    'E07': (True, True, True),
+    'E08': (True, True, True)
+}
+
 def run(args):
     random.seed(42); np.random.seed(42); torch.manual_seed(42)
     torch.set_num_threads(args.threads)
@@ -65,10 +77,45 @@ def run(args):
         train=train.groupby('label').head(16); val=val.groupby('label').head(8)
     tr=loader(train,vocab,args.batch_size,True); va=loader(val,vocab,args.batch_size,False)
     context,attention,weighted=CONFIG[args.experiment]
-    model=Classifier(len(vocab),context,attention)
-    counts=train.label.value_counts().reindex(LABELS).to_numpy()
-    loss=nn.CrossEntropyLoss(weight=torch.tensor(len(train)/(3*counts),dtype=torch.float32) if weighted else None)
-    opt=torch.optim.AdamW(model.parameters(),lr=.001)
+    # Hyperparameter optimization
+    tuned = args.experiment in ['E07', 'E08']
+
+    dropout = 0.5 if tuned else 0.3
+    learning_rate = 0.0005 if tuned else 0.001
+
+    model = Classifier(
+    len(vocab),
+    context,
+    attention,
+    dropout=dropout
+    )
+
+    # Class weighting
+    counts = train.label.value_counts().reindex(LABELS).to_numpy()
+    class_weights = len(train) / (3 * counts)
+
+    if args.experiment == 'E08':
+        class_weights = np.sqrt(class_weights)
+
+    weights = (
+    torch.tensor(class_weights, dtype=torch.float32)
+    if weighted else None
+    )
+
+    loss = nn.CrossEntropyLoss(weight=weights)
+
+    opt = torch.optim.AdamW(
+    model.parameters(),
+    lr=learning_rate
+    )
+
+    print(json.dumps({
+    "experiment": args.experiment,
+    "dropout": dropout,
+    "learning_rate": learning_rate,
+    "class_weights": class_weights.tolist() if weighted else None
+    }), flush=True)
+
     out=Path('outputs')/('smoke' if args.smoke else args.experiment); out.mkdir(parents=True,exist_ok=True)
     ck=Path('checkpoints'); ck.mkdir(exist_ok=True)
     history=[]; best=-1; stale=0
@@ -87,7 +134,7 @@ def run(args):
             best=score; stale=0
             result={'experiment':args.experiment,'best_epoch':epoch,'report':report,'confusion_matrix':confusion_matrix(actual,pred,labels=[0,1,2]).tolist()}
             (out/'validation.json').write_text(json.dumps(result,indent=2))
-            torch.save({'state_dict':model.state_dict(),'vocab':vocab,'config':CONFIG[args.experiment]},ck/(('smoke' if args.smoke else args.experiment)+'.pt'))
+            torch.save({'state_dict': model.state_dict(), 'vocab': vocab, 'config': CONFIG[args.experiment], 'dropout': dropout, 'learning_rate': learning_rate, 'experiment': args.experiment}, ck / (('smoke' if args.smoke else args.experiment) + '.pt'))
         else: stale+=1
         (out/'history.json').write_text(json.dumps(history,indent=2))
         if stale>=2: break

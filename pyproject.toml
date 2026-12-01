@@ -8,6 +8,7 @@ dependencies = [
     "scikit-learn>=1.5",
     "matplotlib>=3.9",
     "torch>=2.15.0",
+    "streamlit>=1.68.0",
 ]
 
 [tool.uv]

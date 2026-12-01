@@ -5,3 +5,6 @@ data/*.parquet
 data/*.csv
 outputs/
 checkpoints/
+data/
+*.zip
+*.pyc

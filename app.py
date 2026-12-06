@@ -71,7 +71,40 @@ if page=='Research overview':
     if test:
         rows=[{'Model':k,'Macro-F1':v['report']['macro avg']['f1-score'],'Evasive F1':v['report']['fully_evasive']['f1-score']} for k,v in test.items()]
         df=pd.DataFrame(rows).sort_values('Macro-F1',ascending=False)
-        st.subheader('Held-out model performance'); st.bar_chart(df.set_index('Model'))
+        st.subheader('Held-out model performance')
+
+        chart_data = df.melt(
+            id_vars='Model',
+            var_name='Metric',
+            value_name='Score'
+        )
+
+        chart = alt.Chart(chart_data).mark_bar(
+            cornerRadiusEnd=4
+        ).encode(
+            x=alt.X('Model:N', title='Model'),
+            xOffset='Metric:N',
+            y=alt.Y(
+                'Score:Q',
+                title='Performance',
+                axis=alt.Axis(format='%'),
+                scale=alt.Scale(domain=[0, 1])
+            ),
+            color=alt.Color(
+                'Metric:N',
+                scale=alt.Scale(
+                    domain=['Macro-F1', 'Evasive F1'],
+                    range=['#142438', '#147d83']
+                )
+            ),
+            tooltip=[
+                'Model:N',
+                'Metric:N',
+                alt.Tooltip('Score:Q', format='.2%')
+            ]
+        ).properties(height=350)
+
+        st.altair_chart(chart, use_container_width=True)
         st.dataframe(df.style.format({'Macro-F1':'{:.2%}','Evasive F1':'{:.2%}'}),hide_index=True)
     st.info('Traditional baselines remain competitive. Random question replacement produced very small average changes in evasiveness scores.')
     st.caption('Reference labels are AI-generated. Company-level separation, calibration and independent human agreement are not established.')
@@ -111,11 +144,122 @@ elif page=='Batch screening':
         if saved and saved[:2]==(mid,raw):
             out=result_frame(saved[2],saved[3],threshold); n=int(out.review_flag.sum())
             a,b,c=st.columns(3); a.metric('Responses',len(out)); b.metric('Flagged',n); c.metric('Review rate',pct(n/len(out)))
-            st.bar_chart(out.predicted_class.value_counts()); st.dataframe(out.sort_values('score_fully_evasive',ascending=False),hide_index=True); export(out,'batch_screening.csv')
+            st.subheader("Classification distribution")
+
+            counts = (
+                out["predicted_class"]
+                .value_counts()
+                .reindex(
+                    ["direct", "intermediate", "fully_evasive"],
+                    fill_value=0
+                )
+                .rename_axis("Class")
+                .reset_index(name="Count")
+            )
+
+            chart = alt.Chart(counts).mark_bar(
+                color="#147d83",
+                cornerRadiusEnd=4
+            ).encode(
+                x=alt.X(
+                    "Count:Q",
+                    title="Number of responses",
+                    axis=alt.Axis(
+                        format="d",
+                        tickMinStep=1
+                    ),
+                    scale=alt.Scale(
+                        domain=[0, max(1, int(counts["Count"].max()))]
+                    )
+                ),
+                y=alt.Y(
+                    "Class:N",
+                    title=None,
+                    sort=["direct", "intermediate", "fully_evasive"]
+                ),
+                tooltip=["Class:N", "Count:Q"]
+            ).properties(height=180)
+
+            st.altair_chart(chart, use_container_width=True)
+
+            st.dataframe(
+                out.sort_values(
+                    "score_fully_evasive",
+                    ascending=False
+                ),
+                hide_index=True
+            )
+
+            export(out, "batch_screening.csv")
 elif page=='Model laboratory':
     path=ROOT/'experiments/model_comparison.csv'
     if path.exists():
-        df=pd.read_csv(path); st.subheader('Eight validation experiments'); st.bar_chart(df.set_index('experiment')[['macro_f1','evasive_precision','evasive_recall']]); st.dataframe(df,hide_index=True)
+                df = pd.read_csv(path)
+
+    st.subheader("Eight validation experiments")
+
+    metrics = {
+            "macro_f1": "Macro-F1",
+            "evasive_precision": "Evasive precision",
+            "evasive_recall": "Evasive recall"
+        }
+
+    chart_data = df.melt(
+            id_vars="experiment",
+            value_vars=list(metrics.keys()),
+            var_name="Metric",
+            value_name="Score"
+        )
+
+    chart_data["Metric"] = chart_data["Metric"].map(metrics)
+
+    chart = alt.Chart(chart_data).mark_bar(
+            cornerRadiusEnd=3
+        ).encode(
+            x=alt.X(
+                "experiment:N",
+                title="Experiment",
+                axis=alt.Axis(labelAngle=0)
+            ),
+            xOffset="Metric:N",
+            y=alt.Y(
+                "Score:Q",
+                title="Validation performance",
+                axis=alt.Axis(format="%"),
+                scale=alt.Scale(domain=[0, 1])
+            ),
+            color=alt.Color(
+                "Metric:N",
+                scale=alt.Scale(
+                    domain=[
+                        "Macro-F1",
+                        "Evasive precision",
+                        "Evasive recall"
+                    ],
+                    range=[
+                        "#142438",
+                        "#147d83",
+                        "#94a3b8"
+                    ]
+                )
+            ),
+            tooltip=[
+                "experiment:N",
+                "Metric:N",
+                alt.Tooltip("Score:Q", format=".2%")
+            ]
+        ).properties(height=350)
+
+    st.altair_chart(chart, use_container_width=True)
+
+    st.dataframe(
+            df.style.format({
+                col: "{:.2%}"
+                for col in df.columns
+                if col != "experiment"
+            }),
+            hide_index=True
+        )
     ids=[i for i in ['E03','E04','E05','E06','E07','E08'] if (ROOT/f'experiments/{i}/history.json').exists()]
     if ids:
         i=st.selectbox('Training history',ids,index=len(ids)-1); h=pd.read_json(ROOT/f'experiments/{i}/history.json').set_index('epoch'); a,b=st.columns(2)
@@ -133,7 +277,7 @@ elif page=='Context sensitivity':
         else: st.session_state['context']=(mid,q1,q2,a,predict(mid,pd.DataFrame({'question':[q1,q2],'answer':[a,a]})))
     saved=st.session_state.get('context')
     if saved and saved[:4]==(mid,q1,q2,a):
-        p=saved[4]; st.metric('Change in evasive score',f'{100*(p[1,2]-p[0,2]):+.2f} pp'); st.bar_chart(pd.DataFrame(p,index=['Original','Replacement'],columns=LABELS))
+        p=saved[4]; st.metric('Change in evasive score',f'{100*(p[1,2]-p[0,2]):+.2f} pp'); st.bar_chart(pd.DataFrame(p, index=["Original", "Replacement"], columns=LABELS), stack=False)
     path=EV/'context_summary.csv'
     if path.exists():
         st.subheader('Validation robustness experiment · 300 pairs'); df=pd.read_csv(path); st.bar_chart(df.set_index('experiment')['mean_delta']*100); st.caption('Mean evasive score change in percentage points'); st.dataframe(df,hide_index=True)
